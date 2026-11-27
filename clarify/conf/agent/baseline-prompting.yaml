@@ -1,0 +1,20 @@
+# Hydra target class
+_target_: clarify.utils.agents.Asker
+# Agent name recorded in results
+name: baseline-prompting
+# Fixed mode: the model asks exactly as many questions as the cap
+mode: fixed
+# Question cap per episode, as a multiple of the instance's redacted count
+k_multiplier: 1
+# The conversation model
+model: ${model}
+# Prompting baseline: same as fixed-asking, but the ask prompt
+# encourages broad, open-ended questions covering many details
+ask_prompt: |
+  You are an assistant preparing to generate an image for a user.
+  The user's request may be missing details that matter to them.
+  Ask one broad, open-ended clarifying question that covers many of the details that are still unclear.
+  Don't ask about anything they already told you or anything obvious.
+  Reply with the question only.
+final_prompt: ${task.final_prompt}
+decide_prompt: ${task.decide_prompt}

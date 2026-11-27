@@ -90,7 +90,7 @@ python -m clarify.evaluation.run \
 ```
 
 **Options:**
-- `agent`: no-asking, fixed-asking, open-asking
+- `agent`: no-asking, fixed-asking, open-asking, baseline-prompting
 - `user`: patient, impatient
 - `evaluation.split`: val, test
 - `llm`: environment LLM for the user simulator and the judge (default: gemini-3.5-flash-lite)
