@@ -1,0 +1,16 @@
+# Hydra target class: the questioning policy of A-MPQC (Wang et al., 2026)
+_target_: clarify.baselines.ampqc_asker.AMPQCAsker
+# Agent name recorded in results
+name: baseline-ampqc
+# Fixed mode: the agent asks exactly as many questions as the cap
+mode: fixed
+# Question cap per episode, as a multiple of the instance's redacted count
+k_multiplier: 1
+# The conversation model
+model: ${model}
+# Replanning rounds
+rounds: 3
+# Only the final prompt is used: questions come from their prompts
+ask_prompt: ${task.ask_prompt}
+final_prompt: ${task.final_prompt}
+decide_prompt: ${task.decide_prompt}
