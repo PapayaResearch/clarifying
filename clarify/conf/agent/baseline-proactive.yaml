@@ -1,0 +1,14 @@
+# Hydra target class: the principle-prompted agent (Ag3) of Hahn et al. (2025)
+_target_: clarify.baselines.proactive_asker.ProactiveAsker
+# Agent name recorded in results
+name: baseline-proactive
+# Fixed mode: the agent asks exactly as many questions as the cap
+mode: fixed
+# Question cap per episode, as a multiple of the instance's redacted count
+k_multiplier: 1
+# The conversation model
+model: ${model}
+# Only the final prompt is used: questions come from their code and prompts
+ask_prompt: ${task.ask_prompt}
+final_prompt: ${task.final_prompt}
+decide_prompt: ${task.decide_prompt}
