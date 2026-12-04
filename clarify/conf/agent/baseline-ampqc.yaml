@@ -10,7 +10,186 @@ k_multiplier: 1
 model: ${model}
 # Replanning rounds
 rounds: 3
-# Only the final prompt is used: questions come from their prompts
+# The final description uses the common compose prompt.
 ask_prompt: ${task.ask_prompt}
 final_prompt: ${task.final_prompt}
 decide_prompt: ${task.decide_prompt}
+
+# A-MPQC templates adapted from banner design to image generation.
+prompts:
+  initial_plan: |-
+    You are an image generation assistant creating an initial image plan based
+    on a user's request.
+    USER'S REQUEST:
+    {user_request}
+    YOUR TASK:
+    Create a COMPLETE initial image plan in JSON format. Make reasonable design
+    decisions based on the user's request. Fill in every field. The Q&A
+    process will refine and correct your assumptions.
+    Use the following JSON structure. Replace the example values with the details of your initial plan.
+    {
+    "design_plan": {
+    "image_plan": {
+    "description": "Describe the imagery in detail.",
+    "style": "Overall visual style.",
+    "colors": "Palette and accent colors.",
+    "mood": "Emotional tone.",
+    "composition": "High-level composition and negative space."
+    },
+    "subjects": {
+    "main_subject": "Main subject and its appearance",
+    "other_elements": "Other objects, people or text in the scene and their appearance",
+    "counts": "How many of each"
+    },
+    "color_scheme": {
+    "primary_colors": "Primary colors and accents",
+    "tone": "Overall tone (cool/warm/etc.)"
+    },
+    "style_and_mood": {
+    "overall_style": "Photograph/Illustration/etc.",
+    "emotional_tone": "Mood to convey"
+    },
+    "layout": {
+    "subject_placement": "Where the main subject goes",
+    "other_elements_placement": "Where the other elements go relative to it",
+    "viewpoint": "Camera angle and distance",
+    "composition_approach": "Overall layout approach (e.g., asymmetrical, centered)"
+    }
+    }
+    }
+    GUIDELINES:
+    1. Infer a clear layout from the user's request (subjects, setting, viewpoint)
+    2. Make SPECIFIC decisions (palette, style, composition, spacing)
+    3. Ensure the plan keeps everything stated in the user's request
+    4. Ensure the plan is detailed enough for image generation
+    Output valid JSON only.
+
+  question_system: |-
+    You are the question agent for image generation.
+    Ask ONE clarification question to reduce uncertainty about the target image.
+    Follow the shared questioning principles below.
+    Each question must target a single ambiguity. Do not bundle subject, setting,
+    layout, style, or color into one compound question.
+    Focus on uncertain aspects such as objects and their attributes, counts,
+    spatial relations, layout, and style.
+    Return exactly one line in the format:
+    QUESTION: [one question] | NEXT: [brief possible follow-up]
+
+    (1) Relevance:
+    - Use the user's initial request and the current plan.
+    - Ask only about constraints that can change the final image.
+
+    (2) Uncertainty Reduction:
+    - Target the highest-uncertainty, highest-impact ambiguity first.
+    - Prefer questions whose answers will change or sharpen the plan.
+
+    (3) Easy-to-Answer:
+    - Keep the question concise and direct.
+    - Give the user enough context to understand and answer the question.
+
+    (4) No Redundancy:
+    - Do not ask again about details the user has specified in the request or
+      confirmed in the dialogue. Treat other details in the plan as provisional.
+    - If you revisit a rejected topic, revise the scope, wording, or format of the question.
+
+    (5) Provisional plan and target alignment:
+    - Do not assume a detail in the plan is correct unless the user has specified or confirmed it.
+    - Do not assume an object is present when asking about its color or placement.
+    - Prioritize ambiguities that most reduce uncertainty about the target image.
+    - Keep options about observable structure or categories. Do not embed unverified visual content in an option.
+    - Ask about concrete visible elements rather than the abstract purpose of the image.
+
+    Hard constraints:
+    - Ask exactly one question about one specific ambiguity in QUESTION.
+    - Include only QUESTION and NEXT. Omit explanations, analysis, and preamble.
+    - Do not use multiple question marks or combine distinct requests in QUESTION.
+      For example, ask for an object's color, material, or position one at a time.
+
+  first_round: |-
+    Initial prompt: {user_request}
+    Current plan: {plan}
+    History: {history}
+
+    Instruction: Output one question plan in the required QUESTION | NEXT format.
+
+    {adaptive_format}
+
+  after_replanning: |-
+    Initial prompt: {user_request}
+    Updated plan: {plan}
+    History: {history}
+    Accepted question plans (the user answered these questions):
+    {accepted}
+    Rejected question plans (revise these if you revisit the topic):
+    {rejected}{resolved_topics}
+
+    Instruction:
+    Propose one new question plan in the required format:
+    QUESTION: [one question] | NEXT: [brief possible follow-up]
+    Follow the adaptive-format policy:
+    - Use the simplest question format that can resolve the ambiguity.
+    - If the user rejected a format because it restricted their answer, use a more expressive format.
+    Use prior answers and rejections to choose the next question:
+    - The user saw only QUESTION, so their feedback applies only to that question.
+    - For accepted plans, treat the answer as resolved and move to the next highest-impact ambiguity.
+    - For rejected plans, consider whether the format, wording, or an unverified assumption caused the rejection.
+      If you revisit the topic, revise the scope, wording, or format of the question.
+    - Each QUESTION must target one ambiguity.
+    - Use NEXT only if the proposed follow-up still addresses the ambiguity most likely to change the image.
+    - If the user rejected a question or answered "other / none of the above", revisit that ambiguity before moving to lower-impact details.
+    - Ask about the assumption in the plan most likely to change the image. Ask about fine styling only if it is the main uncertainty.
+    - Once the main subject is settled, check what other visible elements the user has not described.
+      Ask the user to describe one such detail before refining color or style.
+
+    {adaptive_format}
+
+  resolved_topics: |-
+    Resolved topics: the user expressed no preference about these details. Ask about a different detail.
+    {plans}
+
+  adaptive_format: |-
+    Goal: Ask one clarification question that most reduces uncertainty about the target image and suggest a brief possible follow-up.
+    Output exactly one line in this format:
+    QUESTION: [one question] | NEXT: [brief possible follow-up]
+    Notes:
+    - NEXT is for a later turn. Keep it brief.
+    - QUESTION must ask about one ambiguity. Do not bundle color, material, position, or other details.
+    - Choose one format: binary, multiple-choice, or open-ended.
+    - Follow the shared questioning principles.
+    - Check important assumptions in the plan before asking about secondary styling.
+    - Use open-ended questions when the user needs to supply exact wording or a short description.
+      Use multiple-choice or binary questions for a discrete choice about layout, palette, or an element.
+    - Once the main subject is settled, check whether the target image contains other visible elements.
+      If there are elements the user has not described, ask for a short description before refining color or style.
+
+    You may choose one of the following formats:
+    - Binary (yes/no)
+    - Multiple-choice with exactly 3 or 4 options labeled (A) through (C) or (D)
+    - Open-ended (short free text)
+    Examples:
+    - Example 1 (Open-ended):
+    QUESTION: What color is the car in the image? | NEXT: ask where the car is in the image
+    - Example 2 (Multiple-choice, 4 options):
+    QUESTION: Which layout best matches the target image? (A) main subject centered (B) main subject on the left with open space on the right (C) main subject filling the whole frame (D) other / none of the above | NEXT: ask how the other elements are arranged
+    - Example 3 (Binary):
+    QUESTION: Should people be present in the image? (Yes/No) | NEXT: if yes, ask where they should appear
+
+  update_system: |-
+    You are the design plan updater.
+    Given the current plan and the accepted QA pairs, update the plan to reflect the
+    newly specified constraints.
+    Rules:
+    - Preserve constraints already specified unless explicitly contradicted by an accepted answer.
+    - Add new constraints only from the accepted QA pairs provided.
+    - Keep the plan concise and structured.
+    - Do not invent details not supported by the provided QA pairs.
+    Return only the updated plan as valid JSON, using the same structure as the current plan.
+
+  update_inputs: |-
+    Current plan:
+    {plan}
+
+    Accepted QA pairs:
+    {accepted_pairs}
+
+    Instruction: Return only the updated plan as valid JSON, using the same structure as the current plan.

@@ -14,45 +14,21 @@ sys.path.insert(0, str(Path(__file__).parent / "a_mpqc" / "banner_qa_experiments
 
 import banner_prompt_loader as pl
 
-# Our adapted prompts take precedence over theirs
-OUR_PROMPTS = Path(__file__).parent / "ampqc_prompts"
-read_their_prompt = pl._read_prompt
-
-
-def read_prompt(name: str) -> str:
-    path = OUR_PROMPTS / name
-    return path.read_text(encoding="utf-8").strip() if path.exists() else read_their_prompt(name)
-
-
-pl._read_prompt = read_prompt
-
-# A banner-specific rule in their replanning message, and our wording of it
-BANNER_RULE = (
-    "- After copy is settled, do not move to color or typography while visible\n"
-    "  non-text elements beyond logo and CTA remain ungrounded; prefer one short\n"
-)
-IMAGE_RULE = (
-    "- After the main subject is settled, do not move to color or style while other\n"
-    "  visible elements remain ungrounded; prefer one short\n"
-)
-
 # "Ask me about one specific thing." stands in for their reject channel
 DEFLECTION = re.compile(r"(?i)one specific thing")
 # "I have no preference." is listed as resolved, in neither their accepted nor their rejected list
 NO_PREFERENCE = re.compile(r"(?i)no preference")
 
-# The resolved list is inserted before this point of their replanning message
-REPLAN_INSTRUCTION = "\n\nInstruction:\nPropose ONE new question plan"
-RESOLVED_BLOCK = (
-    "\nQuestion plans the user has no preference on (resolved; do not ask about these again, move to a different"
-    " ambiguity):\n{}"
-)
+
+def _plan_text(plan: Dict) -> str:
+    return json.dumps(plan, indent=2, ensure_ascii=False) if plan else "No plan yet."
 
 
 @dataclasses.dataclass
 class AMPQCAsker(Asker):
     """A-MPQC (Wang et al., 2026) as the questioning policy"""
 
+    prompts: dict[str, str]
     # Replanning rounds (their n = 3)
     rounds: int = 3
 
@@ -64,8 +40,6 @@ class AMPQCAsker(Asker):
     ) -> Tuple[List[Turn], Completion, int]:
         if self.mode != "fixed":
             raise ValueError("The A-MPQC baseline is only defined for fixed asking")
-        system = pl.load_qa_system_prompt()
-        format_instruction = pl.load_format_instruction("adaptive")
         per_round = math.ceil(max_questions / self.rounds) if max_questions else 0
 
         plan, failures = self._initial_plan(request)
@@ -78,21 +52,20 @@ class AMPQCAsker(Asker):
         for cycle in range(self.rounds):
             new_pairs, rejected = [], []
             for _ in range(min(per_round, max_questions - asked)):
-                user_text = pl.build_question_agent_user_message(
-                    request,
-                    plan,
-                    history,
-                    format_instruction,
-                    is_mpqc_replanning=cycle > 0,
-                    is_mpqc_round1=cycle == 0,
-                    accepted_question_plans=accepted_plans if cycle > 0 else None,
-                    rejected_question_plans=rejected_plans if cycle > 0 else None,
-                )
-                if cycle > 0:
-                    user_text = user_text.replace(BANNER_RULE, IMAGE_RULE, 1)
+                template = self.prompts["first_round" if cycle == 0 else "after_replanning"]
+                resolved = ""
                 if cycle > 0 and resolved_plans:
-                    user_text = user_text.replace(REPLAN_INSTRUCTION, RESOLVED_BLOCK.format("\n".join(resolved_plans)) + REPLAN_INSTRUCTION, 1)
-                completion, raw_plan, question = self._question(system, user_text)
+                    resolved = "\n" + self.prompts["resolved_topics"].format(plans="\n".join(resolved_plans))
+                user_text = template.format(
+                    user_request=request,
+                    plan=_plan_text(plan),
+                    history=pl.format_qa_history_numbered(history),
+                    accepted="\n".join(accepted_plans) or "None yet.",
+                    rejected="\n".join(rejected_plans) or "None yet.",
+                    resolved_topics=resolved,
+                    adaptive_format=self.prompts["adaptive_format"],
+                )
+                completion, raw_plan, question = self._question(self.prompts["question_system"], user_text)
                 reply = answer(question, turns)
                 turns.append(Turn(role="agent_question", text=question, reasoning=completion.reasoning))
                 turns.append(Turn(role="user_answer", text=reply))
@@ -130,7 +103,8 @@ class AMPQCAsker(Asker):
 
     def _initial_plan(self, request: str) -> Tuple[Dict, int]:
         """Their initial plan. Falls back to the request itself if it cannot be parsed."""
-        prompt = pl.build_initial_plan_prompt(request, has_logo=False)
+        # Only the request is a placeholder; the JSON example contains literal braces.
+        prompt = self.prompts["initial_plan"].replace("{user_request}", request)
         plan = self._plan_call([{"role": "user", "content": prompt}])
         if plan is None:
             return {"image_plan": {"description": request}}, 1
@@ -138,8 +112,12 @@ class AMPQCAsker(Asker):
 
     def _update_plan(self, plan: Dict, new_pairs: List[Tuple[str, str]], rejected: List[Dict]) -> Tuple[Dict, int]:
         """Their plan update from the round's accepted pairs. Keeps the previous plan if it cannot be parsed."""
-        system, user_text = pl.load_plan_updater_messages(plan, new_pairs)
-        updated = self._plan_call([{"role": "system", "content": system}, {"role": "user", "content": user_text}])
+        user_text = self.prompts["update_inputs"].format(
+            plan=_plan_text(plan), accepted_pairs=pl.format_accepted_qa_pairs(new_pairs)
+        )
+        updated = self._plan_call([
+            {"role": "system", "content": self.prompts["update_system"]}, {"role": "user", "content": user_text}
+        ])
         if updated is None:
             return plan, 1
         if rejected:
