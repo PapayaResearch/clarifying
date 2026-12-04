@@ -64,14 +64,15 @@ class TinkerModel:
             logging.warning("%s completion (%d tokens), resampling",
                             "Truncated" if not termination.is_clean else "Malformed", len(sequence.tokens))
         # Token ids and logprobs for the training update
+        prompt_tokens = prompt.to_ints()
         meta = {
-            "prompt_tokens": prompt.to_ints(),
+            "prompt_tokens": prompt_tokens,
             "tokens": list(sequence.tokens),
             "logprobs": list(sequence.logprobs),
         }
         return Completion(
             text=text, meta=meta, reasoning=reasoning or None,
-            n_tokens=len(sequence.tokens), truncated=not termination.is_clean,
+            n_tokens=len(sequence.tokens), n_prompt_tokens=len(prompt_tokens), truncated=not termination.is_clean,
         )
 
 
