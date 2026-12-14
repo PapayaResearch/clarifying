@@ -1,13 +1,13 @@
-# Learning to Clarify Underspecified Intents Under Limited Interaction
+# Training AI Assistants to Clarify Underspecified User Intents
 
 ![Python version](https://img.shields.io/badge/python-3.12-blue)
 ![Package version](https://img.shields.io/badge/version-0.1.0-green)
 ![GitHub license](https://img.shields.io/github/license/PapayaResearch/clarifying)
 
 > [!NOTE]
-> Code for the paper **[Learning to Clarify Underspecified Intents Under Limited Interaction](https://arxiv.org/abs/2610.04719)**.
+> Code for the paper **[Training AI Assistants to Clarify Underspecified User Intents](https://arxiv.org/abs/2610.04719)**.
 
-AI assistants receive requests that leave out information needed for a good outcome, for example about users' preferences or goals. They must then either speculate or ask for more information before proceeding. We reconceptualize this as a value-of-information problem: the assistant should acquire information whose absence causes the greatest avoidable loss in user utility. This is rarely known *ex ante*; rather, assistants must *predict* it in order to optimally allocate limited user interactions. We instantiate this problem in image generation and derive a reinforcement learning framework using multi-turn simulated users to maximize utility recovery under uncertainty. In a preregistered study with 456 interactive sessions across 76 human participants, this helped users significantly better match reference images with significantly fewer questions, less total interaction time, and lower cost. This points toward a simple and scalable framework for training language model assistants to better disambiguate user intent by asking more informative questions.
+AI assistants often receive requests leaving out information needed for a good outcome, for example about users' preferences or goals. They must then either speculate or ask for more information before proceeding. We reconceptualize this as a value-of-information problem: the assistant should acquire information whose absence causes the greatest avoidable loss in user utility. This is rarely known ex ante; rather, assistants must predict it to optimally allocate limited user interactions. We instantiate this problem in image generation and train a model using reinforcement learning in multi-turn simulated user interactions to maximize information recovery under a fixed budget. In a preregistered reference-matching study with 456 interactive rounds (76 participants), this helped users better match reference images with fewer questions and lower token cost, albeit more words. This points toward a framework for training language model assistants to better disambiguate user intent by asking more informative questions.
 
 <img width="1858" alt="banner" src="assets/main_figure.png" />
 
@@ -160,7 +160,7 @@ If you use this code in your research, please cite the following paper:
 
 ```bibtex
 @article{mr2026clarifying,
-  title     = {Learning to Clarify Underspecified Intents Under Limited Interaction},
+  title     = {Training AI Assistants to Clarify Underspecified User Intents},
   author    = {M R, Pranav and Cherep, Manuel and Maes, Pattie and Singh, Nikhil},
   year      = {2026},
   url       = {https://arxiv.org/abs/2610.04719}
