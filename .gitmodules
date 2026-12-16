@@ -1,0 +1,8 @@
+[submodule "clarify/baselines/proactive_t2i_agents"]
+	path = clarify/baselines/proactive_t2i_agents
+	url = https://github.com/google-deepmind/proactive_t2i_agents
+	ignore = untracked
+[submodule "clarify/baselines/a_mpqc"]
+	path = clarify/baselines/a_mpqc
+	url = https://github.com/sony/a_mpqc
+	ignore = untracked

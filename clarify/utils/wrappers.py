@@ -19,6 +19,20 @@ litellm.suppress_debug_info = True
 _MODELS = {}
 _LOCK = threading.Lock()
 
+# Calls and tokens of the model under test, accumulated per episode
+_USAGE = threading.local()
+
+
+def start_usage() -> None:
+    """Reset the calling thread's usage counters (call at the start of an episode)."""
+    _USAGE.counts = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "truncated": 0}
+
+
+def read_usage() -> Optional[Dict[str, int]]:
+    """The calling thread's usage since `start_usage`: model calls, prompt and sampled tokens (reasoning included)."""
+    counts = getattr(_USAGE, "counts", None)
+    return dict(counts) if counts is not None else None
+
 
 @dataclasses.dataclass
 class ChatModel:
@@ -45,7 +59,14 @@ class ChatModel:
             return _MODELS[key]
 
     def complete(self, messages: List[Dict[str, str]]) -> Completion:
-        return self.model.complete(messages)
+        completion = self.model.complete(messages)
+        counts = getattr(_USAGE, "counts", None)
+        if counts is not None:
+            counts["calls"] += 1
+            counts["prompt_tokens"] += completion.n_prompt_tokens
+            counts["completion_tokens"] += completion.n_tokens
+            counts["truncated"] += int(completion.truncated)
+        return completion
 
 
 class IOSchema(BaseModel):

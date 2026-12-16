@@ -53,6 +53,7 @@ class Episode:
     final_output: str
     n_questions: int
     budget: Optional[int] = None
+    usage: Optional[Dict[str, int]] = None
 
 
 @dataclasses.dataclass
@@ -62,6 +63,7 @@ class Completion:
     meta: Any = None
     reasoning: Optional[str] = None
     n_tokens: int = 0
+    n_prompt_tokens: int = 0
     truncated: bool = False
 
 

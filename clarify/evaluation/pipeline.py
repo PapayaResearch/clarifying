@@ -15,6 +15,7 @@ from clarify.utils.misc import clairvoyant_u_rec, read_jsonl, write_jsonl
 from clarify.utils.schema import Episode, JudgeResult, TaskInstance, Turn
 from clarify.utils.agents import Asker
 from clarify.utils.user import UserSimulator
+from clarify.utils.wrappers import read_usage, start_usage
 from clarify.evaluation.plots import write_plots
 
 
@@ -39,6 +40,7 @@ class EvaluationPipeline:
         # The agent's cap for this instance, cut to what the user is willing to answer
         cap = self.agent.cap(len(instance.redacted_ids))
         budget = self.user.budget(cap, seed=f"{self.random_seed}:{instance.instance_id}")
+        start_usage()
         turns, final, n_questions = self.agent.run(
             request=instance.eroded_prompt,
             answer=lambda question, turns: self.user.answer(instance, question, turns),
@@ -51,6 +53,7 @@ class EvaluationPipeline:
             final_output=final.text,
             n_questions=n_questions,
             budget=budget,
+            usage=read_usage(),
         )
         return episode, self.judge.judge(instance, episode)
 
